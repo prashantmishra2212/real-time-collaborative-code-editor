@@ -1,0 +1,12 @@
+{
+  "name": "real-time-collaborative-code-editor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Real Time Collaborative Code Editor with AI Copilot, WebRTC Video Calling, and Coding Arena",
+  "author": "Prashant Mishra, Nitin Raghuwanshi",
+  "scripts": {
+    "dev": "node dev.js",
+    "install:all": "npm --prefix backend install && npm --prefix client install",
+    "prisma:setup": "npm --prefix backend exec prisma generate && npm --prefix backend exec prisma db push"
+  }
+}
