@@ -1,32 +1,28 @@
 /**
  * emailService.js
- * Uses Brevo (Sendinblue) HTTP API instead of Nodemailer SMTP to bypass Render port blocking.
+ * Uses Resend HTTP API instead of SMTP to avoid port blocking.
  */
 
 /**
- * Sends a 6-digit OTP to the given email address with retry logic via Brevo API.
+ * Sends a 6-digit OTP to the given email address with retry logic via Resend API.
  * @param {string} email - Recipient email address
  * @param {string} otp - The 6-digit OTP code
  * @returns {Promise<{success: boolean, message?: string}>}
  */
 const sendOTP = async (email, otp) => {
+    const apiKey = process.env.RESEND_API_KEY;
     // If we're in a development/test environment without the API key, fallback/bypass gracefully
-    if (!process.env.BREVO_API_KEY) {
-        console.warn(`\n\n⚠️ WARNING: BREVO_API_KEY is missing! Bypassing email send. OTP for ${email} is: [ ${otp} ] ⚠️\n\n`);
+    if (!apiKey) {
+        console.warn(`\n\n⚠️ WARNING: RESEND_API_KEY is missing! Bypassing email send. OTP for ${email} is: [ ${otp} ] ⚠️\n\n`);
         return { success: true, message: "Bypassed (No API Key)" };
     }
 
     const payload = {
-        sender: {
-            name: 'Real Time Collaborative Code Editor',
-            email: process.env.EMAIL_USER || "noreply@collaborative-editor.com" // Brevo requires a valid sender email, ideally the one you registered with
-        },
-        to: [
-            { email: email }
-        ],
+        from: process.env.EMAIL_USER || 'Real Time Collaborative Code Editor <onboarding@resend.dev>',
+        to: [email],
         subject: 'Your Real Time Collaborative Code Editor Verification Code',
-        textContent: `Your Real Time Collaborative Code Editor verification code is: ${otp}\n\nThis code expires in 5 minutes.\nIf you didn't request this code, please ignore this email.\n\n- Real Time Collaborative Code Editor Team`,
-        htmlContent: `
+        text: `Your Real Time Collaborative Code Editor verification code is: ${otp}\n\nThis code expires in 5 minutes.\nIf you didn't request this code, please ignore this email.\n\n- Real Time Collaborative Code Editor Team`,
+        html: `
             <div style="font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto; padding: 20px;">
                 <h2 style="color: #333; margin-bottom: 5px;">Real Time Collaborative Code Editor</h2>
                 <p style="color: #666; font-size: 14px; margin-top: 0;">Email Verification</p>
@@ -66,12 +62,12 @@ const sendOTP = async (email, otp) => {
     const MAX_RETRIES = 3;
     for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
         try {
-            const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+            const response = await fetch('https://api.resend.com/emails', {
                 method: 'POST',
                 headers: {
                     'Accept': 'application/json',
                     'Content-Type': 'application/json',
-                    'api-key': process.env.BREVO_API_KEY
+                    'Authorization': `Bearer ${apiKey}`
                 },
                 body: JSON.stringify(payload)
             });
@@ -81,10 +77,10 @@ const sendOTP = async (email, otp) => {
                 throw new Error(errorData.message || `HTTP Error ${response.status}`);
             }
 
-            console.log(`✅ OTP sent successfully to ${email} via Brevo API (attempt ${attempt})`);
+            console.log(`✅ OTP sent successfully to ${email} via Resend API (attempt ${attempt})`);
             return { success: true };
         } catch (error) {
-            console.error(`❌ Attempt ${attempt}/${MAX_RETRIES} failed for ${email} via Brevo:`, error.message);
+            console.error(`❌ Attempt ${attempt}/${MAX_RETRIES} failed for ${email} via Resend:`, error.message);
 
             if (attempt === MAX_RETRIES) {
                 // Since this is HTTP, if it fails 3 times, there's a serious API key or network issue.
